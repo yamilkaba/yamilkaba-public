@@ -1,0 +1,11 @@
+{"name": "ipo_mandatory",
+ "universe": "equity new issues",
+ "date_item": "TR.NIIssueDate",
+ "date_from": "1961-12-31",
+ "date_to": "2026-12-01",
+ "filters": ["TR.NIIsIpo=TRUE", "IN(TR.NISubContentSet,\"EQ_CS\")"],
+ "keep": {"TR.NIPrimaryListingNation": ["United States", ""]},
+ "items": ["TR.NISdcDealNumber", "TR.NIIssuerCusip9", "TR.NIIssuerSDCCusip", "TR.NIIssuerPrimayTickerSymbol", "TR.NIIssuer",
+           "TR.NIIssueDate", "TR.NIPrimaryListingNation", "TR.NIIsIpo", "TR.NIIsOriginalIpo", "TR.NIIsMainTranche",
+           "TR.NIMasterFilingDatePrint", "TR.NISecFileFormNum", "TR.NIOfferPrice", "TR.NIProceedsAmtThisMkt",
+           "TR.NITargetMarket", "TR.NIProspectusStatus", "TR.NIIssuerStkPriceAtCloseOfFirstTrade", "TR.NISubContentSet"]}

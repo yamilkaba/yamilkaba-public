@@ -1,0 +1,47 @@
+# IPO table
+
+Builds the IPO table: each SDC IPO deal linked to its CRSP permno, its row in Jay Ritter's IPO file, and the values read from its SEC prospectus.
+
+## What you need
+- Your own SDC IPO download (LSEG Workspace with SDC; the lseg-sdc skill makes it) and CRSP tables (a WRDS account; the wrds-download skill makes them).
+- **Python** 3.14.8 with these packages. The versions below are the ones the programs were run with:
+
+  | package | version | used for |
+  |---|---|---|
+  | `pandas` | 3.0.6 | tables |
+  | `pyarrow` | 26.0.0 | parquet |
+  | `duckdb` | 1.5.6 | joins on large parquet files |
+  | `numpy` | 2.5.4 | arrays |
+  | `rapidfuzz` | 3.14.6 | name scores |
+  | `fuzzywuzzy` | 0.18.0 (with `python-Levenshtein` 0.27.5) | name scores |
+  | `cleanco` | 2.3 | company names without legal endings |
+  | `threadpoolctl` | 3.7.0 | one thread per worker |
+  | `requests` | 2.34.2 | only `Ex1_01` (Ritter's file) and `Ex1_05` (SEC route) |
+- **Claude Code**, to use it as a skill (`SKILL.md`): install it as a plugin, or put this folder in your skills folder. The programs also run on their own, from a terminal or as notebooks (Jupytext percent format).
+
+## The programs are templates
+Copy `code\` into your own project folder and `data\` into your own data folder, and run them there: an update of the skill replaces its folder. Every program starts with a cell marked "change accordingly" that holds the author's folders and files. Before the first run, set them to your own files and folders. Paths are set only in that top cell.
+
+The person may keep the data under other names or layouts. Match each input by what it holds (the table below), not by its name; check its columns and the years it covers, and show one row. Always offer to make a missing input with the skill named below; the person decides.
+
+Run every program from the copied `code\` folder, for example `python jupytext_py\Ex1_02_merge_sdc_crsp.py`. The notebooks in `code\` are made from the `.py` files.
+
+## Programs and their inputs
+| program | inputs | output |
+|---|---|---|
+| `Ex1_01_ritter_download` (only for a newer Ritter file) | Ritter's `IPO-age.xlsx`: page https://site.warrington.ufl.edu/ritter/ipo-data/, file https://site.warrington.ufl.edu/ritter/files/IPO-age.xlsx (1 request). The sheet name (`1975-2025`) changes when a year is added | `ritter_ipo_age_<date>.parquet` |
+| `Ex1_02_merge_sdc_crsp` | SDC IPO download, one row per deal (lseg-sdc skill, request `ipo_table.json`); CRSP security info history (`crsp_a_stock.stksecurityinfohist`, wrds-download skill) | step 0 and step 1 tables |
+| `Ex1_03_one_deal_per_permno` | step 0 and 1; `hand_fixes\ipo_permno_exceptions.parquet`; CRSP daily stock file (`crsp_a_stock.stkdlysecuritydata`, only the first close of each permno); CRSP security info history | step 2 table |
+| `Ex1_04_match_ritter` | step 0 and 2; Ritter file (`ritter_ipo_age_20261109.parquet`, shared); `hand_fixes\ipo_ritter_fixes`, `ipo_recommendation_none`, `ipo_ritter_info_wrong`; CRSP security info history | step 3 table |
+| `Ex1_05`, `Ex1_06` (SEC route, not needed) | the SEC filings and documents (7.5 GB). The shared `sdc_ipo_prospectus_read_20261202.parquet` replaces both | prospectus values |
+| `Ex1_07_prospectus_table` | step 0, 2 and 3; `sdc_ipo_prospectus_read_20261202.parquet` (shared); `hand_fixes\ipo_prospectus_fixes.parquet`; CRSP security info history; CRSP-Compustat link table (`crsp_a_ccm.ccmxpf_lnkhist`) | step 4 table: the IPO table |
+| `Ex1_08_extra_sdc_items` (optional) | step 4; SDC extra items by deal number (lseg-sdc skill, request `ipo_table_extra.json`) | step 4 table with 35 more SDC items |
+
+## What is shared and what is not
+- Shared: the code, and in `data\` the hand fix tables, the prospectus values read from the SEC filings, and Ritter's file. These keep identifiers only: the SDC deal number, the CRSP permno, Ritter's own columns and values read from the SEC filings. The hand fix reasons say what kind of fix each is, without the SDC or CRSP values behind it.
+- Not shared (licensed): the SDC downloads and the CRSP tables. Each person makes them with their own LSEG and WRDS accounts.
+- The prospectus values cover the 7,669 deals with a filing in the 2026-12-02 build. Deals that are not in it get no prospectus values.
+
+## Changes
+- 0.1.1 (2026-12-08): the paths in the top cells of the programs are SET_ME placeholders, set to your own files and folders before a run
+- 0.1.0 (2026-12-08): first version

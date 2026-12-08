@@ -1,0 +1,6 @@
+{
+  "data_root": "",
+  "path_pattern": "{top}/{schema}/{table}.parquet",
+  "max_workers": 5,
+  "spare_connections": 2
+}

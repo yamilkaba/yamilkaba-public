@@ -1,0 +1,4 @@
+#settings and data never live in this folder (they go to ~/.wrds-download and the person's data folder); these lines are a guard
+config.json
+*.parquet
+__pycache__/

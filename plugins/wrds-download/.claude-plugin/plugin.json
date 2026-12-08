@@ -1,0 +1,9 @@
+{
+  "name": "wrds-download",
+  "version": "0.1.0",
+  "description": "Downloads WRDS tables (CRSP, Compustat, any schema) as parquet with your own account, in parallel within your connection limit, or uses the WRDS data you already have.",
+  "author": {
+    "name": "Yamil Kaba"
+  },
+  "license": "MIT"
+}

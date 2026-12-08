@@ -1,0 +1,7 @@
+{"name": "example_ipo_jan2020",
+ "universe": "equity new issues",
+ "date_item": "TR.NIIssueDate",
+ "date_from": "2020-01-01",
+ "date_to": "2020-01-31",
+ "filters": ["TR.NIIsIpo=TRUE", "IN(TR.NIPrimaryListingNation,\"US\")"],
+ "items": ["TR.NISdcDealNumber", "TR.NIOfferPrice", "TR.NILeadManagersCode"]}

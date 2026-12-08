@@ -1,0 +1,23 @@
+{
+  "name": "yamilkaba-public",
+  "owner": {
+    "name": "Yamil Kaba"
+  },
+  "plugins": [
+    {
+      "name": "ipo-table",
+      "source": "./plugins/ipo-table",
+      "description": "Builds an IPO table that links SDC deals to CRSP permnos, Jay Ritter's IPO file and values read from SEC prospectuses. Needs your own SDC and CRSP downloads."
+    },
+    {
+      "name": "lseg-sdc",
+      "source": "./plugins/lseg-sdc",
+      "description": "Downloads SDC data (new issues, IPOs, M&A) from LSEG Workspace with your own account, as one clean parquet table per download. Needs the Workspace desktop app on Windows."
+    },
+    {
+      "name": "wrds-download",
+      "source": "./plugins/wrds-download",
+      "description": "Downloads WRDS tables (CRSP, Compustat, any schema) as parquet with your own account, in parallel within your connection limit, or uses the WRDS data you already have."
+    }
+  ]
+}
