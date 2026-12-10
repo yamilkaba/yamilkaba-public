@@ -1,6 +1,6 @@
 ---
 name: ipo-table
-description: Builds an IPO table that links each SDC IPO deal to its CRSP permno, its row in Jay Ritter's IPO file, and the values read from its SEC prospectus (price, shares, symbol, exchange). Use it when a person wants the IPO table, wants IPO deals linked to CRSP permnos or to Ritter's IPO file, or wants to rebuild the IPO linking with their own SDC and CRSP data. Needs the person's own SDC download (lseg-sdc skill) and CRSP tables (wrds-download skill).
+description: Yamil Kaba's IPO table: links each SDC IPO deal to its CRSP permno, its row in Jay Ritter's IPO file, and the values read from its SEC prospectus (price, shares, symbol, exchange). Use it when a person wants the IPO table, wants IPO deals linked to CRSP permnos or to Ritter's IPO file, or wants to rebuild the IPO linking with their own SDC and CRSP data. Needs the person's own SDC download (lseg-sdc skill) and CRSP tables (wrds-download skill).
 ---
 
 # IPO table

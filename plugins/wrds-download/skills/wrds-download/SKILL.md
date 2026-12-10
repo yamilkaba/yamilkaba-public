@@ -1,6 +1,6 @@
 ---
 name: wrds-download
-description: Getting WRDS data (CRSP, Compustat, IBES, Fama-French, any WRDS schema) for a project, either from files the person already has or by downloading tables to parquet with the person's own WRDS account. Use it whenever a task needs a WRDS table, opens a WRDS connection, downloads WRDS data (also in parallel), or has to check whether the person's own files hold the data a project needs, even under other names or layouts.
+description: Yamil Kaba's way of getting WRDS data (CRSP, Compustat, IBES, Fama-French, any WRDS schema) for a project, either from files the person already has or by downloading tables to parquet with the person's own WRDS account. Use it whenever a task needs a WRDS table, opens a WRDS connection, downloads WRDS data (also in parallel), or has to check whether the person's own files hold the data a project needs, even under other names or layouts.
 ---
 
 # Getting WRDS data

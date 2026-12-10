@@ -1,6 +1,6 @@
 {
   "name": "lseg-sdc",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Downloads SDC data (new issues, IPOs, M&A) from LSEG Workspace with your own account, as one clean parquet table per download. Needs the Workspace desktop app on Windows.",
   "author": {
     "name": "Yamil Kaba"

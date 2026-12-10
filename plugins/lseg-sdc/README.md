@@ -42,4 +42,5 @@ Your settings, item tables, request files and downloads stay outside this skill'
 | `scripts/step6_combine.py` | combines the parts into one clean table |
 
 ## Changes
+- 0.1.1 (2026-12-10): the skill description names its author, Yamil Kaba
 - 0.1.0 (2026-12-08): first version

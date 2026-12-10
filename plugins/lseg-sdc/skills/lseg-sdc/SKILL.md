@@ -1,6 +1,6 @@
 ---
 name: lseg-sdc
-description: The user's workflow for downloading SDC data (new issues, IPOs, deals) from LSEG Workspace with the lseg.data Python library. Use it whenever a task needs SDC or LSEG Workspace data, checks that Workspace is installed, open and signed in, or adds SDC items to a table already downloaded. Covers the step scripts in the scripts folder next to this file and the rules for sending requests to LSEG.
+description: Yamil Kaba's workflow for downloading SDC data (new issues, IPOs, deals) from LSEG Workspace with the lseg.data Python library. Use it whenever a task needs SDC or LSEG Workspace data, checks that Workspace is installed, open and signed in, or adds SDC items to a table already downloaded. Covers the step scripts in the scripts folder next to this file and the rules for sending requests to LSEG.
 ---
 
 # Downloading SDC data from LSEG Workspace

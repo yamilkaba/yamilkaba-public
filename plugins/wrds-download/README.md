@@ -48,4 +48,5 @@ Your settings and your data stay outside this skill's folder, because an update 
 | `scripts/terminate_connections.py` | lists your open WRDS connections; terminates those idle more than 10 minutes (dry run by default) |
 
 ## Changes
+- 0.1.1 (2026-12-10): the skill description names its author, Yamil Kaba
 - 0.1.0 (2026-12-08): first version
