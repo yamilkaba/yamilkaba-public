@@ -1,4 +1,4 @@
-#the name matching algorithm, one copy for every program (Ex1_02_merge_sdc_crsp: sdc name and crsp permno, Ex1_04_match_ritter: sdc name and Ritter name, sdc name and crsp permno). the algorithm is the same, only the two names it is given change
+#the name matching algorithm, one copy for every program (step0_1_merge_sdc_crsp: sdc name and crsp permno, step3_match_ritter: sdc name and Ritter name, sdc name and crsp permno). the algorithm is the same, only the two names it is given change
 #it lives in its own file because the worker processes (windows starts them from scratch) must be able to import it. keep this file in the same folder as the programs are run from
 #steps (section "Name scoring algorithm" of IPO table algorithm.md): clean both names, try the name, "The " + the name and every order of the words (names of up to 4 words), score each pair as the mean of six measures, keep the best
 #the smallest slice is one name pair: the sdc name and one other name, or the sdc name and one crsp permno (the best score over the names the permno has had). a pair needs nothing else, so the pairs are dealt out to the workers and each pair is scored once

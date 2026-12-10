@@ -1,4 +1,4 @@
-#functions used by Ex1_06_prospectus_read. they live in their own file because the worker processes (windows starts them from scratch) must be able to import it
+#functions used by prep_prospectus_read. they live in their own file because the worker processes (windows starts them from scratch) must be able to import it
 #keep this file in the same folder as the main program is run from
 #the smallest slice is one document: the reader needs only the text of the first 60,000 characters of that filing. one task per worker, the documents of its share are read and the rows are written to its own part file
 import html
@@ -12,6 +12,8 @@ NUM = r'\d{1,3}(?:\s?,\d{3})+|\d{4,}'
 def text_of(path, n=60000):
     s = open(path, encoding='utf-8', errors='ignore').read(600000)
     s = re.sub(r'(?is)<(script|style).*?</\1>', ' ', s)
+    # a number split across inline tags with no space between them (">2</FONT><FONT ...>4</FONT><FONT ...>,000,000 Units") is one number: those tags are taken out without a space
+    s = re.sub(r'(?i)(?<=[\d$,])(?:</?(?:font|span|b|i|u|strong|em)\b[^>]*>)+(?=[\d,])', '', s)
     s = re.sub(r'<[^>]+>', ' ', s)
     s = html.unescape(s)
     s = s.replace('\ufffd', '"').replace('\u201c', '"').replace('\u201d', '"').replace('\u2019', "'").replace('\u2018', "'")
@@ -28,7 +30,14 @@ def fix_numbers(s):
         g = m.group()
         tail = g[len(g.rstrip()):]
         c = re.sub(r'\s', '', g)
-        return c + tail if re.fullmatch(r'\d{1,3}(?:,\d{3})+', c) else g
+        if not re.fullmatch(r'\d{1,3}(?:,\d{3})+', c): return g
+        # a separate number right before (the page marker "1", the "1" of "424B1", "Corporation 1") is not part of it: when the text after a space in the first group is a whole number by itself, the digits before the space stay apart ("1 1,700,000" stays 1 and 1,700,000, not 11,700,000)
+        h = g.rstrip()
+        lead = h[:h.index(',')]
+        for m2 in re.finditer(r'\s+(?=\d)', lead):
+            rest = re.sub(r'\s', '', h[m2.end():])
+            if re.fullmatch(r'\d{1,3}(?:,\d{3})+', rest): return h[:m2.end()] + rest + tail
+        return c + tail
     return re.sub(r'(?<![\d\-\.])(?<!\d\s)\d[\d ]{0,3}(?:\s?,\s?[\d ]{1,4}){1,3}', rep, s)
 
 def to_int(x):

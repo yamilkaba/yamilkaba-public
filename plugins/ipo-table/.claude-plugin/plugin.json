@@ -1,6 +1,6 @@
 {
   "name": "ipo-table",
-  "version": "0.1.1",
+  "version": "0.2.0",
   "description": "Builds an IPO table that links SDC deals to CRSP permnos, Jay Ritter's IPO file and values read from SEC prospectuses. Needs your own SDC and CRSP downloads.",
   "author": {
     "name": "Yamil Kaba"

@@ -1,4 +1,4 @@
-#function used by Ex1_05_sec_prospectus_download. it lives in its own file because the worker processes (windows starts them from scratch) must be able to import it
+#function used by prep_sec_prospectus_download. it lives in its own file because the worker processes (windows starts them from scratch) must be able to import it
 #keep this file in the same folder as the notebook
 import json
 import re

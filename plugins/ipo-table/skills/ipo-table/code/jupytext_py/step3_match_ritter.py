@@ -7,11 +7,11 @@ import numpy as np
 import pandas as pd
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
-sys.path.append(str(Path.cwd()))   #the workers import Ex1_name_score.py from the code folder
-import Ex1_name_score as ns
+sys.path.append(str(Path.cwd()))   #the workers import name_score.py from the code folder
+import name_score as ns
 
 # %%
-#folders and files: change accordingly. the step 0 and step 2 tables are the output of Ex1_02_merge_sdc_crsp and Ex1_03_one_deal_per_permno, the ritter parquet is the output of Ex1_01_ritter_download, the crsp table is the output of Ex1_01_wrds_download
+#folders and files: change accordingly. the step 0 and step 2 tables are the output of step0_1_merge_sdc_crsp and step2_one_deal_per_permno, the ritter parquet is the output of prep_ritter_download, the crsp table comes from the wrds-download skill (crsp_a_stock.stksecurityinfohist)
 p_data=Path(r'SET_ME: your folder for the IPO table data (inputs and outputs)') #inputs (step 0 and step 2 tables, ritter file, hand fixes) and outputs of the ipo table
 v_outputfile='20261202' #day of the sdc download. the outputs are sdc_ipo_step3_<v_outputfile>.parquet, sdc_ipo_step3_removed_<v_outputfile>.parquet (deals dropped) and sdc_ipo_step3_ritter_added_ / _removed_ / _unused_<v_outputfile>.parquet (the Ritter rows) in p_data
 p_ritter=p_data / 'ritter' / 'ritter_ipo_age_20261109.parquet'

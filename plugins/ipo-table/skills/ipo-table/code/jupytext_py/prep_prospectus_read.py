@@ -8,7 +8,7 @@ from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
 # %%
-#this program reads the prospectus of each deal (the documents downloaded by Ex1_05_sec_prospectus_download) and takes out of the text: offer price, shares (total, primary, secondary, US and international), symbol, exchange, prospectus date and CUSIP. the values are what the reader finds, the hand fixes are applied in Ex1_07_prospectus_table
+#this program reads the prospectus of each deal (the documents downloaded by prep_sec_prospectus_download) and takes out of the text: offer price, shares (total, primary, secondary, US and international), symbol, exchange, prospectus date and CUSIP. the values are what the reader finds, the hand fixes are applied in step4_prospectus_table
 #folders: change accordingly
 p_data=Path(r'SET_ME: your folder for the IPO table data (inputs and outputs)') #inputs and outputs of the ipo table
 v_outputfile='20261202' #day of the sdc download
@@ -20,12 +20,12 @@ p_work=p_sec / 'read_work' #temporary files of the workers
 v_nproc = 16 #number of worker processes
 
 # %%
-#Ex1_06_prospectus_read_worker.py (same folder as this notebook) holds the function the worker processes import
+#prep_prospectus_read_worker.py (same folder as this notebook) holds the function the worker processes import
 sys.path.append(str(Path.cwd()))
-import Ex1_06_prospectus_read_worker
+import prep_prospectus_read_worker
 
 # %%
-#the filing of each deal (Ex1_05_sec_prospectus_download: one filing per deal, the first run plus the filings found for the deals that had none) and the path of its document on disk
+#the filing of each deal (prep_sec_prospectus_download: one filing per deal, the first run plus the filings found for the deals that had none) and the path of its document on disk
 if __name__ == '__main__':
     df_fil1 = pd.read_parquet(p_sec / 'sec_deal_filing_all.parquet', columns=['deal_no', 'accession', 'form', 'filing_date', 'cik', 'file_number', 'sec_name', 'former_names', 'sec_tickers', 'url'])
     df_fil1 = df_fil1.rename(columns={'accession': 'prospectus_accession', 'form': 'prospectus_form', 'filing_date': 'prospectus_filing_date', 'cik': 'sec_cik', 'file_number': 'sec_file_number', 'sec_name': 'sec_company_name', 'former_names': 'sec_former_names', 'url': 'prospectus_url'})
@@ -54,7 +54,7 @@ if __name__ == '__main__':
         l_tasks.append({'p_in': str(p_in), 'p_out': str(p_work / f"read_{v_w}.parquet")})
     v_t0 = time.time()
     with ProcessPoolExecutor(v_nproc) as ex:
-        l_done = list(ex.map(Ex1_06_prospectus_read_worker.read_share, l_tasks))
+        l_done = list(ex.map(prep_prospectus_read_worker.read_share, l_tasks))
     print(f"documents read {sum(l_done)} | {time.time() - v_t0:.0f} seconds")
 
 # %%

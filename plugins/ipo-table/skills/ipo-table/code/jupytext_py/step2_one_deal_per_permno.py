@@ -4,7 +4,7 @@ import pandas as pd
 from pathlib import Path
 
 # %%
-#folders and files: change accordingly. the step 0 and step 1 tables are the output of Ex1_02_merge_sdc_crsp. ipo_permno_exceptions.parquet is made by hand (deals whose permno was checked by hand and found wrong or missing in step 1)
+#folders and files: change accordingly. the step 0 and step 1 tables are the output of step0_1_merge_sdc_crsp. ipo_permno_exceptions.parquet is made by hand (deals whose permno was checked by hand and found wrong or missing in step 1)
 p_data=Path(r'SET_ME: your folder for the IPO table data (inputs and outputs)') #inputs (step 0 and step 1 tables) and outputs of the ipo table
 v_outputfile='20261202' #day of the sdc download. the outputs are sdc_ipo_step2_before_fixes_<v_outputfile>.parquet, sdc_ipo_step2_<v_outputfile>.parquet and sdc_ipo_step2_removed_<v_outputfile>.parquet in p_data
 p_exceptions=p_data / 'hand_fixes' / 'ipo_permno_exceptions.parquet'

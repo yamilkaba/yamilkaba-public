@@ -1,6 +1,6 @@
 # %%
 #steps 0 and 1 of the ipo table: filter the sdc deals, then match each deal to crsp permnos (cusip passes, then the ticker way), with the name score and the dates
-#run from the code folder: python jupytext_py\Ex1_02_merge_sdc_crsp.py (the name matching file Ex1_name_score.py is in the code folder)
+#run from the code folder: python jupytext_py\step0_1_merge_sdc_crsp.py (the name matching file name_score.py is in the code folder)
 import os
 import sys
 import time
@@ -8,8 +8,8 @@ import duckdb
 import pandas as pd
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
-sys.path.append(str(Path.cwd()))   #the workers import Ex1_name_score.py from the code folder
-import Ex1_name_score as ns
+sys.path.append(str(Path.cwd()))   #the workers import name_score.py from the code folder
+import name_score as ns
 
 # %%
 #folders and files: change accordingly
@@ -22,7 +22,7 @@ v_first_trade_days=14 #ticker way: the sdc issue date and the first crsp trading
 v_min_score=70 #ticker way: minimum name score
 v_nw=16 #workers that score the name pairs. 1 = no extra processes
 v_reuse_scores=True #True = the name scores saved by an earlier run are read and only the pairs that are not in them are scored. False = everything is scored again (use it after the name matching code changes)
-p_scores_permno=p_data / f"name_scores_permno_{p_secinfo.stat().st_size}_{p_secinfo.stat().st_mtime_ns}.parquet" #saved scores: sdc name and crsp permno (best over its names). the same file is read by Ex1_04_match_ritter. the file name has the size and time of the crsp security info file, so a new crsp download is scored again
+p_scores_permno=p_data / f"name_scores_permno_{p_secinfo.stat().st_size}_{p_secinfo.stat().st_mtime_ns}.parquet" #saved scores: sdc name and crsp permno (best over its names). the same file is read by step3_match_ritter. the file name has the size and time of the crsp security info file, so a new crsp download is scored again
 p_work=p_data / 'work' #temporary files of the workers
 
 # %%
@@ -126,7 +126,7 @@ if __name__ == '__main__':
 
 # %%
 if __name__ == '__main__':
-    #the name matching run, once. every pair of an sdc name and a crsp permno that step 1 needs (the pairs of the cusip passes and the candidates of the ticker way) is scored with the shared algorithm (Ex1_name_score.py, section "Name scoring algorithm" of the document): the sdc name against every name the permno has had, best score. the scores are saved (a run reads the saved scores and scores only the pairs that are not in them) and looked up by join below
+    #the name matching run, once. every pair of an sdc name and a crsp permno that step 1 needs (the pairs of the cusip passes and the candidates of the ticker way) is scored with the shared algorithm (name_score.py, section "Name scoring algorithm" of the document): the sdc name against every name the permno has had, best score. the scores are saved (a run reads the saved scores and scores only the pairs that are not in them) and looked up by join below
     v_t0 = time.time()
     df_pairs1 = pd.concat([df_cusip1[['deal_no', 'permno']].merge(df_sdc1[['deal_no', 'sdc_name']], on='deal_no'), df_cand1[['deal_no', 'permno', 'sdc_name']]])
     df_pairs1 = df_pairs1.loc[df_pairs1['sdc_name'].notna(), ['sdc_name', 'permno']].drop_duplicates().rename(columns={'sdc_name': 'sname'})

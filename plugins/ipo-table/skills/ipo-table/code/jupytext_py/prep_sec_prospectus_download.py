@@ -17,9 +17,9 @@ from pathlib import Path
 
 # %%
 #this program gets the SEC prospectus of every SDC deal: reads the SEC bulk file, matches filings to deals, downloads the documents and finds the prospectus of the deals that had none. how it works: guides/SEC prospectus download.md
-#folders. submissions.zip is the SEC bulk file, not downloaded by this program: download it with Ex1_01_sec_submissions_download or by hand: open https://www.sec.gov/Archives/edgar/daily-index/bulkdata/submissions.zip in a browser and save it as <p_sec>/submissions.zip, about 1.5 GB, do not unzip it. the steps and the rules of the SEC are in IPO table algorithm.md, Appendix, Step 4. change accordingly
+#folders. submissions.zip is the SEC bulk file, not downloaded by this program: download it by hand: open https://www.sec.gov/Archives/edgar/daily-index/bulkdata/submissions.zip in a browser and save it as <p_sec>/submissions.zip, about 1.5 GB, do not unzip it. the steps and the rules of the SEC are in IPO table algorithm.md, Appendix, Step 4. change accordingly
 p_data=Path(r'SET_ME: your folder for the IPO table data (inputs and outputs)') #inputs and outputs of the ipo table
-v_outputfile='20261202' #day of the sdc download. the deals are the deals of sdc_ipo_step3_<v_outputfile>.parquet (Ex1_04_match_ritter, the deals with a recommended permno), with their fields from sdc_ipo_step0_<v_outputfile>.parquet
+v_outputfile='20261202' #day of the sdc download. the deals are the deals of sdc_ipo_step3_<v_outputfile>.parquet (step3_match_ritter, the deals with a recommended permno), with their fields from sdc_ipo_step0_<v_outputfile>.parquet
 p_sdc=p_data
 p_sec=p_data / 'sec'
 p_doc=p_sec / 'documents' #documents of the first search, one file per deal: deal_no_accession.htm
@@ -39,7 +39,7 @@ v_window=7 #days around the issue date. if the deal table has a column ritter_da
 v_jw=0.90 #jaro winkler (0 to 1) to find the companies whose name looks like the sdc name. a loose filter, the name score validates
 v_name=90 #name score (0 to 100, the six measures of the matching programs) to accept a company as the same firm
 v_reuse_scores=True #True = the name scores and the clean names saved by an earlier run are read and only what is not in them is made. False = everything is made again (use it after the name matching code changes)
-p_scores_own=p_sdc / 'name_scores_own.parquet' #saved scores: sdc name and another name (the same store as Ex1_04_match_ritter)
+p_scores_own=p_sdc / 'name_scores_own.parquet' #saved scores: sdc name and another name (the same store as step3_match_ritter)
 p_work=p_sec / 'name_work' #temporary files of the workers
 v_out='sec_deal_filing'
 #choosing between filings of the same form and date by reading the covers
@@ -72,21 +72,22 @@ if __name__ == '__main__':
         raise FileNotFoundError(f"download this file by hand: open https://www.sec.gov/Archives/edgar/daily-index/bulkdata/submissions.zip in a browser and save it as {p_sec / v_zip} (about 1.5 GB, do not unzip it). the rules of the SEC are in IPO table algorithm.md, Appendix, Step 4")
 
 # %%
-#the deals the prospectus is got for: the deals of the final table (they have a recommended permno), with the fields the search needs from the step 0 table. the sec file number is 0 when sdc has none
+#the deals the prospectus is got for: the deals of the final table (they have a recommended permno), with the fields the search needs from the step 0 table. the sec file number is kept as the text sdc gives, so a leading zero stays (05738, the sec writes 333-05738; as a number it was 5738 and never matched). it is empty when sdc has none (sdc writes 0)
 if __name__ == '__main__':
     df_final1 = pd.read_parquet(p_sdc / f"sdc_ipo_step3_{v_outputfile}.parquet", columns=['deal_no'])
     df_s0 = pd.read_parquet(p_sdc / f"sdc_ipo_step0_{v_outputfile}.parquet", columns=['TR_NISdcDealNumber', 'TR_NIIssueDate', 'TR_NIIssuer', 'TR_NISecFileFormNum', 'TR_NITotalShrsOfferedAllMkts'])
     df_s0 = df_s0.rename(columns={'TR_NISdcDealNumber': 'deal_no', 'TR_NIIssueDate': 'issue_date', 'TR_NIIssuer': 'name_full', 'TR_NISecFileFormNum': 'sec_file_no', 'TR_NITotalShrsOfferedAllMkts': 'sdc_shares'})
     df_deals1 = df_final1.merge(df_s0, on='deal_no', how='left')
-    df_deals1['sec_file_no'] = pd.to_numeric(df_deals1['sec_file_no'], errors='coerce').fillna(0).astype('int64')
+    df_deals1['sec_file_no'] = df_deals1['sec_file_no'].fillna('').astype(str).str.strip()
+    df_deals1['sec_file_no'] = df_deals1['sec_file_no'].where(~df_deals1['sec_file_no'].str.fullmatch(r'0*'), '') #sdc writes 0 when it has no number
     df_deals1.to_parquet(p_sdc / v_deals, index=False)
-    print(f"deals {len(df_deals1)} | issued from {v_start} on {(df_deals1['issue_date'] >= v_start).sum()} | with an sdc file number {(df_deals1['sec_file_no'] > 0).sum()}")
+    print(f"deals {len(df_deals1)} | issued from {v_start} on {(df_deals1['issue_date'] >= v_start).sum()} | with an sdc file number {(df_deals1['sec_file_no'] != '').sum()}")
 
 # %%
-#Ex1_05_sec_prospectus_download_worker.py and Ex1_name_score.py (code folder) hold the functions the worker processes import
+#prep_sec_prospectus_download_worker.py and name_score.py (code folder) hold the functions the worker processes import
 sys.path.append(str(Path.cwd()))
-import Ex1_05_sec_prospectus_download_worker
-import Ex1_name_score as ns
+import prep_sec_prospectus_download_worker
+import name_score as ns
 
 # %%
 #the zip has one json per company (CIK0001848097.json) and extra json files for the companies with a long history (CIK0000005981-submissions-001.json)
@@ -106,7 +107,7 @@ if __name__ == '__main__' and v_run:
     if p_parts.exists():
         shutil.rmtree(p_parts)
     p_progress.mkdir(parents=True)
-    #the list of the zip is read here, once. each worker gets the position and the compressed size of its files and reads those bytes itself (see Ex1_05_sec_prospectus_download_worker.py)
+    #the list of the zip is read here, once. each worker gets the position and the compressed size of its files and reads those bytes itself (see prep_sec_prospectus_download_worker.py)
     df_files = pd.DataFrame([(v_i.filename, v_i.file_size, v_i.header_offset, v_i.compress_size, v_i.compress_type) for v_i in zipfile.ZipFile(p_sec / v_zip).infolist() if v_i.filename.startswith('CIK')],
                             columns=['name', 'size', 'pos', 'csize', 'ctype'])
     df_files = df_files.sort_values('size', ascending=False, kind='stable').reset_index(drop=True)
@@ -122,7 +123,7 @@ if __name__ == '__main__' and v_run:
 if __name__ == '__main__' and v_run:
     v_t0 = time.time()
     with ProcessPoolExecutor(v_nproc) as executor:
-        l_fut = [executor.submit(Ex1_05_sec_prospectus_download_worker.sec_share, d_task) for d_task in l_tasks]
+        l_fut = [executor.submit(prep_sec_prospectus_download_worker.sec_share, d_task) for d_task in l_tasks]
         while True:
             l_done, l_wait = wait(l_fut, timeout=30)
             v_n = sum(int(p_file.read_text() or 0) for p_file in p_progress.glob('*.txt'))
@@ -146,12 +147,12 @@ if __name__ == '__main__' and v_run:
     print('companies:', pq.ParquetFile(p_sec / 'sec_entities.parquet').metadata.num_rows, '| filings kept:', pq.ParquetFile(p_sec / 'sec_filings_ipo_forms.parquet').metadata.num_rows)
 
 # %%
-#deals: issue date, name and the sec file number that sdc gives. sdc has only the number (255461), the sec writes it 333-255461 (other prefixes are not handled here)
+#deals: issue date, name and the sec file number that sdc gives. sdc has only the number (255461, or 05738 with its leading zero), the sec writes it 333-255461 and 333-05738 (other prefixes are not handled here)
 if __name__ == '__main__':
     df_deal = pd.read_parquet(p_sdc / v_deals, columns=['deal_no', 'issue_date', 'name_full', 'sec_file_no'])
     df_deal = df_deal[df_deal['issue_date'] >= v_start].copy()
     df_deal['issue_date'] = pd.to_datetime(df_deal['issue_date'])
-    df_deal['file_number'] = np.where(df_deal['sec_file_no'] > 0, '333-' + df_deal['sec_file_no'].astype(str), None)
+    df_deal['file_number'] = np.where(df_deal['sec_file_no'] != '', '333-' + df_deal['sec_file_no'], None)
     if 'ritter_date' in df_deal.columns:
         df_deal['ritter_date'] = pd.to_datetime(df_deal['ritter_date'])
     else:
@@ -179,7 +180,7 @@ if __name__ == '__main__':
                  or (d.ritter_date is not null and abs(date_diff('day', f.filing_date, d.ritter_date)) <= {v_window}))"""
 
 # %%
-#the name matching is the shared algorithm (Ex1_name_score.py, section "Name scoring algorithm" of IPO table algorithm.md). one pool of workers for the whole program. every company name (current and former) is cleaned once and saved; the file name has the size and time of sec_entities.parquet, so it is made again only when the zip was read again
+#the name matching is the shared algorithm (name_score.py, section "Name scoring algorithm" of IPO table algorithm.md). one pool of workers for the whole program. every company name (current and former) is cleaned once and saved; the file name has the size and time of sec_entities.parquet, so it is made again only when the zip was read again
 if __name__ == '__main__':
     p_work.mkdir(parents=True, exist_ok=True)
     ex = ProcessPoolExecutor(v_nproc, initializer=ns.init_light)
@@ -228,6 +229,7 @@ if __name__ == '__main__':
 # %%
 #the company of each deal. a company whose name matches is preferred, and among those the one that has filings under the sdc number.
 #when no company matches the name the one of the sdc number is kept and f_name_ok is false
+#a company that neither matches the name (name score at least v_name) nor has filings under the sdc number is not kept, the deal goes to the deals without a filing (below). example: MuniHoldings California Insured Fund III (deal 801803002) had MuniHoldings Florida Insured Fund III (name score 89.02), the sdc number 333-61963 is the california fund (decided 2026-12-09)
 if __name__ == '__main__':
     df_co = df_cand.groupby(['deal_no', 'cik']).agg(jw=('name_jw', 'max'), in_a=('in_a', 'max')).reset_index()
     #name score of the sdc name against every name of the company (current and former), the best one: the shared name matching algorithm, the same scores as the steps for CRSP and Ritter. the pairs (sdc name, company name) are scored once on the pool and saved in the same store as the Ritter pairs (sdc name, Ritter name): a run scores only the pairs that are not in it
@@ -249,6 +251,8 @@ if __name__ == '__main__':
     df_co['n_companies_ok'] = df_co.groupby('deal_no')['name_ok'].transform('sum')
     df_co.to_parquet(p_sec / 'sec_deal_companies.parquet', index=False) #every company found for each deal, to review the deals with more than one
     df_co_pick = df_co.drop_duplicates('deal_no')
+    print('deals whose best company matches neither the name nor the sdc number, left for the deals without a filing:', (~(df_co_pick['name_ok'] | df_co_pick['in_a'])).sum())
+    df_co_pick = df_co_pick[df_co_pick['name_ok'] | df_co_pick['in_a']]
     df_co_a = df_co[df_co['in_a']].groupby('deal_no')['cik'].apply(set).rename('ciks_sdc_number').reset_index()
     df_co_pick = df_co_pick.merge(df_co_a, on='deal_no', how='left')
     df_co_pick['f_sdc_number_other_company'] = [(isinstance(v_set, set) and v_cik not in v_set) for v_set, v_cik in zip(df_co_pick['ciks_sdc_number'], df_co_pick['cik'])]
@@ -502,7 +506,7 @@ if __name__ == '__main__':
     df_deal1 = pd.read_parquet(p_sdc / v_deals, columns=['deal_no', 'issue_date', 'name_full', 'sec_file_no'])
     df_deal1 = df_deal1[df_deal1['issue_date'] >= v_start].copy()
     df_deal1['issue_date'] = pd.to_datetime(df_deal1['issue_date'])
-    df_deal1['file_number'] = np.where(df_deal1['sec_file_no'] > 0, '333-' + df_deal1['sec_file_no'].astype(str), None) #sdc has only the number, the sec writes 333-number
+    df_deal1['file_number'] = np.where(df_deal1['sec_file_no'] != '', '333-' + df_deal1['sec_file_no'], None) #sdc has only the number, the sec writes 333-number (the text of sdc, leading zeros kept)
     df_final1 = pd.read_parquet(p_sec / 'sec_deal_filing_final.parquet', columns=['deal_no'])
     df_miss1 = df_deal1[~df_deal1['deal_no'].isin(df_final1['deal_no'])].copy()
     print('deals from the start date:', len(df_deal1), '| with a filing:', len(df_deal1) - len(df_miss1), '| without a filing:', len(df_miss1))
@@ -522,7 +526,7 @@ if __name__ == '__main__':
     print('route A, deals whose file number is in the list:', df_a2['deal_no'].nunique(), 'of', df_miss1['file_number'].notna().sum(), 'with a number')
 
 # %%
-#route B: a company with exactly the sdc name (current or former name). both names are cleaned with the shared name matching code (clean in Ex1_name_score.py); the clean names of all company names were made once above, so this is a join
+#route B: a company with exactly the sdc name (current or former name). both names are cleaned with the shared name matching code (clean in name_score.py); the clean names of all company names were made once above, so this is a join
 if __name__ == '__main__':
     df_miss1['clean'] = [ns.clean(v) if isinstance(v, str) else None for v in df_miss1['name_full']]
     df_nmc_ok = df_nmc[df_nmc['clean'].fillna('') != ''][['cik', 'clean']].drop_duplicates()

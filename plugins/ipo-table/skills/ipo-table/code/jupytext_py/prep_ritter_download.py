@@ -11,7 +11,7 @@ v_url='https://site.warrington.ufl.edu/ritter/files/IPO-age.xlsx' #link read fro
 v_download=True #True = download the file (one request) and replace the file in p_path. False = no request is sent, the file already in p_path is read
 d_header={'User-Agent': 'user/user@domain.com'} #name and email of whoever runs the program: change accordingly
 v_sheet='1975-2025' #sheet with the ipos. its name changes when ritter adds a year: check the sheet names of the new file first
-v_outputfile='20261109' #a new file gets a new date: set p_ritter in Ex1_04_match_ritter to the new ritter_ipo_age_<v_outputfile>.parquet
+v_outputfile='20261109' #a new file gets a new date: set p_ritter in step3_match_ritter to the new ritter_ipo_age_<v_outputfile>.parquet
 
 # %%
 #v_download=True downloads the file again every time the program runs (one request)
