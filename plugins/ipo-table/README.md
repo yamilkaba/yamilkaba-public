@@ -43,6 +43,7 @@ Run every program from the copied `code\` folder, for example `python jupytext_p
 - The prospectus values cover the 7,669 deals with a filing in the 2026-12-02 build. Deals that are not in it get no prospectus values.
 
 ## Changes
+- 0.2.2 (2026-12-10): the SKILL.md header reads as valid YAML again (no colon in the description)
 - 0.2.1 (2026-12-10): the skill description names its author, Yamil Kaba
 - 0.2.0 (2026-12-09): programs renamed by the step they make (step0_1_merge_sdc_crsp, step2_one_deal_per_permno, step3_match_ritter, step4_prospectus_table, step5_extra_sdc_items; prep_ for the Ritter and SEC programs); the IPO table keeps 45 columns, with clearer names (for example recommended_ipo_date, crsp_first_trading_date of the recommended permno, crsp_name at the time of the IPO); steps 4 and 5 write a data dictionary; prospectus reader fixes (digits joined to share counts; SEC filings of another firm); new shared prospectus values
 - 0.1.1 (2026-12-08): the paths in the top cells of the programs are SET_ME placeholders, set to your own files and folders before a run
