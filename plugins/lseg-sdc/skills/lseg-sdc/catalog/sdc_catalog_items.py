@@ -21,7 +21,7 @@ d_files = {'dealseq': 'ni', 'dealsmna': 'mna'}
 d_rows_items = {}
 d_rows_params = {}
 for v_file, v_tag in d_files.items():
-    d_json = json.load(open(f"{p_path}/raw/sdc_{v_file}_catalog_{v_outputfile}.json", encoding='utf-8'))
+    d_json = json.load(open(f"{p_path}/raw/sdc_{v_file}_catalog_{v_outputfile}.json", encoding='utf-8-sig'))
     l_items = []
     l_stack = [(c, []) for c in d_json['record']['data']['data']['categories']]
     while l_stack:

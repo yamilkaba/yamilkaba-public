@@ -22,7 +22,7 @@ v_outputfile = '20261202'
 
 # %%
 #load the request and every part file of the download
-d_request = json.load(open(lseg_settings.request_file(v_request), encoding='utf-8'))
+d_request = json.load(open(lseg_settings.request_file(v_request), encoding='utf-8-sig'))
 p_out = p_data / d_request['name']
 l_parts = sorted((p_out / 'parts').glob('*.parquet'))
 df_sdc1 = pd.concat([pd.read_parquet(p) for p in l_parts], ignore_index=True)

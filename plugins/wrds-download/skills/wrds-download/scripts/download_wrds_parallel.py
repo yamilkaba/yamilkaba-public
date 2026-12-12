@@ -30,16 +30,18 @@ p_list=wrds_settings.list_file(v_list)
 v_max_workers=d_config['max_workers'] #most connections the download uses at once
 v_spare_conn=d_config['spare_connections'] #kept free so terminate_connections can always connect
 v_mbit=100 #assumed download speed per connection in Mbit/s, only for the time estimate
-v_chunksize=100_000 #rows per chunk. each chunk is saved to its own file, then the best type per column is chosen over all chunks
+v_block_mb=32 #MB of the csv text wrds sends that is turned into columns at a time. sets memory, not the file. crsp daily stock file, 1 worker, 1,048,576-row groups (2026-12-11): 32 -> peak 1.0 GB, 64 -> 1.3 GB, 128 -> 1.8 GB, same file and time. how a table comes down and the choices: README.md
+v_group_rows=1_048_576 #rows in each row group of the parquet file, the last group has the rest. rows wait in memory until a group is full, then are written and freed: fewer rows = less memory, slightly bigger file. waiting rows at 1,048,576: 0.3 GB for the crsp daily stock file (32 columns), 5.6 GB for comp fundq (648), 8.2 GB for comp funda (949), per worker. to use less memory, lower it (e.g. 131_072): see README.md
+v_mem_share=0.9 #share of the memory available when the download starts that the workers may use. rows per group are lowered for a table only when its waiting rows would not fit (see README.md)
 v_compression='zstd'
 v_refresh=False #False = skip tables whose parquet file already exists. True = download them again
 l_only=None #None = whole list. a list of schema.table runs only those (for a test)
-v_plan_only=False #True = stop after printing the plan. False = download
+v_plan_only=True #True = stop after printing the plan (the default). False = download
 
 # %%
 #tables to download from the list file
 if __name__ == '__main__':
-    l_lines = [v.strip() for v in p_list.read_text().splitlines()]
+    l_lines = [v.strip() for v in p_list.read_text(encoding='utf-8-sig').splitlines()]
     l_list = [v for v in l_lines if v and not v.startswith('#')]
     #a line can give its own file after =, e.g. crsp_a_stock.stkdlysecuritydata = crsp/daily_prices.parquet (inside p_root, or a full path)
     df_list1 = pd.DataFrame({'line': l_list})
@@ -114,6 +116,9 @@ if __name__ == '__main__':
 if __name__ == '__main__':
     df_plan1 = df_todo1.groupby('worker').agg(n_tables=('schema_table', 'size'), gb=('gb', 'sum'), tables=('schema_table', ', '.join)).reset_index()
     df_plan1['est_min'] = df_plan1['gb'] * 8000 / v_mbit / 60
+    #memory each worker may give to the rows waiting for a row group: v_mem_share of the memory available now, split over the workers, less 0.75 GB each for the rest
+    v_group_mb = download_wrds_worker.group_memory_mb(v_nw, v_mem_share)
+    print(f"memory available now: {psutil.virtual_memory().available / 1e9:.1f} GB | rows waiting for a row group may take {v_group_mb / 1024:.1f} GB per worker; a table whose {v_group_rows:,}-row groups would take more gets smaller groups")
     print(f"tables to download: {len(df_todo1)} ({df_todo1['gb'].sum():.2f} GB) | workers available: {v_nw_max} | workers used: {v_nw} | slowest worker {v_best / 1e9:.2f} GB, best possible {v_bound / 1e9:.2f} GB, proven optimal: {v_proven}")
     print(f"estimated time at {v_mbit} Mbit/s: {df_plan1['est_min'].max():.1f} min")
     print(df_plan1[['worker', 'n_tables', 'gb', 'est_min']].round(2).to_string(index=False))
@@ -130,7 +135,7 @@ if __name__ == '__main__':
     l_tasks = []
     for v_w in range(1, v_nw + 1):
         df_w = df_todo1[df_todo1['worker'] == v_w]
-        l_tasks.append((v_w, v_username, list(df_w[['schema', 'table', 'file']].itertuples(index=False, name=None)), v_chunksize, v_compression, str(p_log)))
+        l_tasks.append((v_w, v_username, list(df_w[['schema', 'table', 'file']].itertuples(index=False, name=None)), v_block_mb, v_group_rows, v_group_mb, v_compression, str(p_log)))
     v_t0 = time.time()
     l_mem = []
     with ProcessPoolExecutor(v_nw) as executor:

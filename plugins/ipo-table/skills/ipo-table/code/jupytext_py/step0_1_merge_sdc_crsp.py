@@ -20,7 +20,7 @@ v_outputfile='20261202' #day of the sdc download
 v_ticker_days=30 #ticker way: the crsp ticker must be in use within this many days of the sdc issue date
 v_first_trade_days=14 #ticker way: the sdc issue date and the first crsp trading date of the permno must be at most this many days apart
 v_min_score=70 #ticker way: minimum name score
-v_nw=16 #workers that score the name pairs. 1 = no extra processes
+v_nw=os.cpu_count() #workers that score the name pairs: all the cores of this computer. to use fewer, write a number, for example v_nw=8 (1 = no extra processes)
 v_reuse_scores=True #True = the name scores saved by an earlier run are read and only the pairs that are not in them are scored. False = everything is scored again (use it after the name matching code changes)
 p_scores_permno=p_data / f"name_scores_permno_{p_secinfo.stat().st_size}_{p_secinfo.stat().st_mtime_ns}.parquet" #saved scores: sdc name and crsp permno (best over its names). the same file is read by step3_match_ritter. the file name has the size and time of the crsp security info file, so a new crsp download is scored again
 p_work=p_data / 'work' #temporary files of the workers
@@ -52,7 +52,7 @@ if __name__ == '__main__':
     #step 0, crsp end date: the maximum secinfoenddt of the crsp security info table, turned into the end of its month. deals with an issue date after it are dropped, a deal on that date is kept
     df_sdc0_3 = df_sdc0_2.copy()
     df_sdc0_3['TR_NIIssueDate'] = pd.to_datetime(df_sdc0_3['TR_NIIssueDate']).dt.normalize()
-    v_max_end = pd.Timestamp(duckdb.sql(f"SELECT MAX(secinfoenddt) FROM read_parquet('{p_secinfo}')").fetchone()[0])
+    v_max_end = pd.Timestamp(duckdb.sql(f"SELECT MAX(secinfoenddt) FROM read_parquet('{p_secinfo}')").fetchall()[0][0])
     v_eom = v_max_end + pd.offsets.MonthEnd(0)
     v_n_after = int((df_sdc0_3['TR_NIIssueDate'] > v_eom).sum())
     v_n_between = int(((df_sdc0_3['TR_NIIssueDate'] > v_max_end) & (df_sdc0_3['TR_NIIssueDate'] <= v_eom)).sum())

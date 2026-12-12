@@ -32,7 +32,7 @@ v_zip='submissions.zip'
 v_redo=False #False = skip the reading of the zip if the two parquets exist, True = read the zip again
 #forms kept from the zip: prospectus type (424B, 253G, 497), registration statements and exchange registration (S-1, F-1, SB-2, N-2, F-10, 1-A, S-11, S-18, S-3, F-3, 8-A12) and the offering notices (QUALIF, DOS, DRS)
 v_forms_read=r'^(424|253G|497|S-1|F-1|SB-2|N-2|F-10|1-A|S-11|S-18|S-3|QUALIF|8-A12|F-3|N-14|DOS|DRS)'
-v_nproc = 16 #number of worker processes
+v_nproc = os.cpu_count() #number of worker processes: all the cores of this computer. to use fewer, write a number, for example v_nproc = 8
 v_chunk = 2000 #files a worker reads before writing to its part file. smaller = less memory (20,000 used 14 GB of memory in 16 workers)
 #finding the filing of each deal
 v_window=7 #days around the issue date. if the deal table has a column ritter_date the window is also used around that date
@@ -214,7 +214,7 @@ if __name__ == '__main__':
     con.execute("""create table dcn as select dc.deal_no, dc.cik, max(jaro_winkler_similarity(lower(regexp_replace(d.name_full,'[^A-Za-z0-9 ]','','g')), nm.nn)) jw
         from dc join df_deal d on d.deal_no = dc.deal_no join nm on nm.cik = dc.cik group by 1, 2""")
     con.execute(f"create table keep_ck as select deal_no, cik from dcn where jw >= {v_jw} union select distinct deal_no, cik from a")
-    print('route A, deals with a filing:', con.sql('select count(distinct deal_no) from a').fetchone()[0], '| route B, deals with a filing:', con.sql(f'select count(distinct deal_no) from dcn where jw >= {v_jw}').fetchone()[0])
+    print('route A, deals with a filing:', con.sql('select count(distinct deal_no) from a').fetchall()[0][0], '| route B, deals with a filing:', con.sql(f'select count(distinct deal_no) from dcn where jw >= {v_jw}').fetchall()[0][0])
 
 # %%
 #all the filings of the companies found, inside the window. in_a is true when the filing is under the sdc file number

@@ -33,7 +33,7 @@ v_test_day = '2020-12-10'
 
 # %%
 #load the request and the field list made by step 3, and build the screen for the test day
-d_request = json.load(open(lseg_settings.request_file(v_request), encoding='utf-8'))
+d_request = json.load(open(lseg_settings.request_file(v_request), encoding='utf-8-sig'))
 p_out = p_data / d_request['name']
 df_items1 = pd.read_parquet(f"{p_out}/items_{v_items}.parquet")
 l_fields = df_items1['field'].tolist()

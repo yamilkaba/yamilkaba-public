@@ -48,7 +48,7 @@ v_refresh = False
 
 # %%
 #the request and the step 3 field list
-d_request = json.load(open(lseg_settings.request_file(v_request), encoding='utf-8'))
+d_request = json.load(open(lseg_settings.request_file(v_request), encoding='utf-8-sig'))
 p_out = p_data / d_request['name']
 p_parts = p_out / 'parts'
 p_parts.mkdir(parents=True, exist_ok=True)

@@ -1,10 +1,11 @@
 #functions used by download_wrds_parallel. they live in their own file because the worker processes (windows starts them from scratch) must be able to import them
 #keep this file in the same folder as download_wrds_parallel.py
+import io
 import os
 import time
 import shutil
-import pandas as pd
 import pyarrow as pa
+import pyarrow.csv as pc
 import pyarrow.parquet as pq
 from pathlib import Path
 
@@ -61,31 +62,127 @@ def assign_tables(l_sizes, v_nw_max, v_node_cap=2_000_000):
     return (v_nw,) + d_res[v_nw]
 
 
-def best_types(l_info):
-    #best pandas type per column over all chunks, with pandas' own rule (the one pd.concat uses)
-    #only chunks where the column has at least one value take part: pandas types an empty column as string, which says nothing about the column
-    #a column empty in every chunk keeps the type of chunk 1
-    #returns the types and the columns where chunks with values disagree so much that pandas falls back to object (e.g. text in one chunk, numbers in another)
-    #each chunk's types are given as a list of types only (no data); an empty series of each type stands in for the chunk's column
-    d_best = {}
-    l_conflict = []
-    for v_col in l_info[0]['dtypes'].index:
-        l_kept = [pd.Series([], dtype=d['dtypes'][v_col]) for d in l_info if d['has'][v_col]]
-        if not l_kept:
-            d_best[v_col] = l_info[0]['dtypes'][v_col]
-            continue
-        d_best[v_col] = pd.concat(l_kept).dtype
-        if str(d_best[v_col]) == 'object' and any(str(s.dtype) != 'object' for s in l_kept):
-            l_conflict.append(v_col)
-    return d_best, l_conflict
+#postgres type of a column -> its type in the saved parquet file. these are the types the earlier download (pandas, one chunk at a time) gave,
+#so files keep the same types (tested 2026-12-11 on 1,000,000 rows of crsp_a_stock.stkdlysecuritydata: same types, every cell equal)
+#a postgres type not in this list is saved as text, and the table's message names those columns
+d_pg_types = {'smallint': pa.int64(), 'integer': pa.int64(), 'bigint': pa.int64(),
+              'numeric': pa.float64(), 'double precision': pa.float64(), 'real': pa.float64(),
+              'date': pa.timestamp('us'), 'timestamp without time zone': pa.timestamp('us'),
+              'character varying': pa.large_string(), 'character': pa.large_string(), 'text': pa.large_string(),
+              'boolean': pa.bool_()}
+
+
+def table_columns(conn, v_schema, v_table):
+    #the columns of a wrds table and their postgres types, in the table's order (the order of SELECT *)
+    df_cols = conn.raw_sql(f"SELECT column_name, data_type FROM information_schema.columns WHERE table_schema = '{v_schema}' AND table_name = '{v_table}' ORDER BY ordinal_position")
+    return list(df_cols.itertuples(index=False, name=None))
+
+
+#postgres short type names (what a query's result reports) -> the names table_columns gives
+d_pg_short = {'int2': 'smallint', 'int4': 'integer', 'int8': 'bigint', 'numeric': 'numeric', 'float8': 'double precision', 'float4': 'real',
+              'date': 'date', 'timestamp': 'timestamp without time zone', 'varchar': 'character varying', 'bpchar': 'character', 'text': 'text', 'bool': 'boolean'}
+
+
+def query_columns(conn, v_sql):
+    #the columns of a query and their postgres types, read without running it (LIMIT 0 returns no rows)
+    raw = conn.connection.connection.driver_connection
+    with raw.cursor() as cur:
+        cur.execute(f"SELECT * FROM ({v_sql}) AS q LIMIT 0")
+        l_cols = []
+        for d in cur.description:
+            ti = raw.adapters.types.get(d.type_code)
+            v_name = ti.name if ti is not None else str(d.type_code)
+            l_cols.append((d.name, d_pg_short.get(v_name, v_name)))
+    raw.commit()
+    return l_cols
+
+
+class CopyStream(io.RawIOBase):
+    #the bytes postgres sends for COPY ... TO STDOUT, read like a file, so pyarrow reads them while they arrive
+    def __init__(self, cp):
+        self.it = iter(cp)
+        self.buf = b''
+
+    def readable(self):
+        return True
+
+    def readinto(self, b):
+        while not self.buf:
+            try:
+                self.buf = bytes(next(self.it))
+            except StopIteration:
+                return 0
+        n = min(len(b), len(self.buf))
+        b[:n] = self.buf[:n]
+        self.buf = self.buf[n:]
+        return n
+
+
+def group_memory_mb(v_workers, v_mem_share=0.9, v_base_gb=0.75):
+    #memory each worker may give to the rows waiting for a row group, in MB: v_mem_share of the memory available now, split over the workers,
+    #less v_base_gb per worker for the libraries and the block being read (measured 2026-12-11: peak 1.03 GB with 0.29 GB of waiting rows, 32 MB blocks)
+    import psutil
+    return max(0.0, (psutil.virtual_memory().available * v_mem_share / v_workers - v_base_gb * 1e9) / 2**20)
+
+
+def copy_to_parquet(conn, v_sql, l_cols, p_part, v_compression='zstd', v_block_mb=32, v_group_rows=1_048_576, v_group_mb=None, f_progress=None):
+    #runs the query v_sql on wrds and writes its rows to the parquet file p_part (how it works and what the settings change: SKILL.md or README.md, 'How a table comes down')
+    #two separate sizes: rows are read v_block_mb MB of csv text at a time, and written in row groups of exactly v_group_rows rows (the last group has the rest).
+    #rows of a block that do not fill a group wait in memory for the next block
+    #memory cap: v_group_mb = MB the waiting rows may take (group_memory_mb), None = no cap. the memory of one row is measured on each block (widest so far),
+    #and a group gets fewer rows than v_group_rows only when v_group_rows rows would take more than v_group_mb (wide tables, little free memory):
+    #then the most rows that fit, in steps of 16,384 rows, at least 16,384
+    #returns rows written, columns saved as text, and the rows per group used
+    #how: postgres sends the rows as csv text (COPY ... TO STDOUT), and pyarrow's csv reader (compiled code, several threads) turns the text into columns.
+    #no python object is made per value, which is what limited the earlier download to one cpu core
+    #l_cols: (column, postgres type) of the query's columns, in order. the types come from postgres, not from the values
+    #missing values: postgres writes a missing value as an empty field without quotes, and only that is read as missing.
+    #text such as NA stays text (crsp flag columns use it); pyarrow's default would have read NA as missing
+    sch = pa.schema([(c, d_pg_types.get(v_type, pa.large_string())) for c, v_type in l_cols])
+    #types the csv reader parses to; dates are parsed as dates, then cast to the saved type with the rest
+    d_csv = {c: pa.date32() if v_type == 'date' else pa.string() if sch.field(c).type == pa.large_string() else sch.field(c).type for c, v_type in l_cols}
+    opt_conv = pc.ConvertOptions(column_types=d_csv, null_values=[''], strings_can_be_null=True, quoted_strings_can_be_null=False, true_values=['t'], false_values=['f'])
+    raw = conn.connection.connection.driver_connection
+    v_rows = 0
+    writer = pq.ParquetWriter(p_part, sch, compression=v_compression)
+    try:
+        with raw.cursor() as cur:
+            with cur.copy(f"COPY ({v_sql}) TO STDOUT (FORMAT csv, HEADER)") as cp:
+                reader = pc.open_csv(io.BufferedReader(CopyStream(cp), buffer_size=1 << 20), read_options=pc.ReadOptions(block_size=v_block_mb << 20), convert_options=opt_conv)
+                l_wait, v_wait = [], 0 #rows read but not written yet, and how many
+                v_row_bytes = 0 #memory of one row, widest block so far
+                v_group = v_group_rows #rows per group, lowered by the memory cap when needed
+                for batch in reader:
+                    t_block = pa.Table.from_batches([batch]).cast(sch)
+                    l_wait.append(t_block)
+                    v_wait += batch.num_rows
+                    if v_group_mb is not None and batch.num_rows > 0:
+                        v_row_bytes = max(v_row_bytes, t_block.nbytes / batch.num_rows)
+                        v_fit = int(v_group_mb * 2**20 / v_row_bytes) // 16_384 * 16_384
+                        v_group = min(v_group, v_group_rows, max(16_384, v_fit))
+                    while v_wait >= v_group:
+                        t_wait = pa.concat_tables(l_wait)
+                        writer.write_table(t_wait.slice(0, v_group), row_group_size=v_group)
+                        t_rest = t_wait.slice(v_group)
+                        l_wait, v_wait = [t_rest], t_rest.num_rows
+                    v_rows += batch.num_rows
+                    if f_progress is not None:
+                        f_progress(v_rows)
+                if v_wait > 0:
+                    writer.write_table(pa.concat_tables(l_wait), row_group_size=v_group)
+        raw.commit()
+    except Exception:
+        raw.rollback()
+        raise
+    finally:
+        writer.close()
+    return v_rows, [c for c, v_type in l_cols if v_type not in d_pg_types], v_group
 
 
 def download_share(args):
     #one task per worker: its own list of tables, downloaded one after the other with one wrds connection, closed at the end even after an error
-    #each table: every chunk is saved to its own file in <table>.parts, the best type per column is chosen over all chunks (best_types),
-    #then the chunk files are converted to those types one at a time into <table>.parquet.part, renamed to .parquet only when complete
-    #the memory never holds more than one chunk
-    v_worker, v_username, l_tables, v_chunksize, v_compression, p_progress = args
+    #each table is written to <table>.parquet.part by copy_to_parquet and renamed to .parquet only when complete, so an unfinished download never looks finished
+    v_worker, v_username, l_tables, v_block_mb, v_group_rows, v_group_mb, v_compression, p_progress = args
     import wrds
     l_res = []
     v_conn_count = None
@@ -97,71 +194,27 @@ def download_share(args):
         for i, (v_schema, v_table, p_out) in enumerate(l_tables):
             p_out = Path(p_out)
             p_part = p_out.with_name(p_out.name + '.part')
-            p_parts = p_out.with_name(p_out.stem + '.parts')
             p_out.parent.mkdir(parents=True, exist_ok=True)
+            #chunk files left by the earlier download method are removed
+            p_parts = p_out.with_name(p_out.stem + '.parts')
+            if p_parts.exists():
+                shutil.rmtree(p_parts)
             v_t0 = time.time()
             v_rows = 0
-            writer = None
             try:
-                #chunk files left by an earlier run that did not finish are removed
-                if p_parts.exists():
-                    shutil.rmtree(p_parts)
-                p_parts.mkdir()
-                #date columns come from the table definition
-                df_cols = conn.raw_sql(f"SELECT column_name, data_type FROM information_schema.columns WHERE table_schema = '{v_schema}' AND table_name = '{v_table}'")
-                l_date_cols = df_cols.loc[df_cols['data_type'].str.contains('date|timestamp', case=False, na=False), 'column_name'].tolist()
-                #server-side cursor: wrds sends the rows in chunks instead of all at once. postgres only allows it inside a transaction, so autocommit is switched off meanwhile
-                conn.connection.rollback()
-                conn.connection.execution_options(isolation_level="READ COMMITTED", stream_results=True)
-                it_chunks = conn.raw_sql(f"SELECT * FROM {v_schema}.{v_table}", date_cols=l_date_cols, chunksize=v_chunksize, return_iter=True)
-                #1 each chunk to its own file, with the types pandas gives it. kept in memory per chunk: which columns have a value and the list of types, never the chunk's data
-                #(a 0-row slice of the chunk is not used: it shares the chunk's memory, and keeping one per chunk kept every chunk in memory)
-                l_info = []
-                for df_chunk in it_chunks:
-                    if len(df_chunk) == 0:
-                        continue
-                    df_chunk.to_parquet(p_parts / f"chunk{len(l_info) + 1:05d}.parquet", index=False, compression=v_compression)
-                    l_info.append({'has': df_chunk.notna().any(), 'dtypes': df_chunk.dtypes.copy()})
-                    v_rows += len(df_chunk)
-                    del df_chunk
-                    Path(p_progress, f"worker{v_worker}.txt").write_text(f"{i} tables done | now {v_schema}.{v_table}: {v_rows} rows")
-                conn.connection.rollback()
-                conn.connection.execution_options(isolation_level="AUTOCOMMIT", stream_results=False)
-                if not l_info:
+                l_cols = table_columns(conn, v_schema, v_table)
+                f_progress = lambda n: Path(p_progress, f"worker{v_worker}.txt").write_text(f"{i} tables done | now {v_schema}.{v_table}: {n} rows")
+                v_rows, l_text, v_group = copy_to_parquet(conn, f"SELECT * FROM {v_schema}.{v_table}", l_cols, p_part, v_compression, v_block_mb, v_group_rows, v_group_mb, f_progress)
+                if v_rows == 0:
+                    p_part.unlink()
                     v_status, v_msg = 'error', 'no rows, nothing saved'
                 else:
-                    #2 best type per column over all chunks
-                    d_best, l_conflict = best_types(l_info)
-                    if l_conflict:
-                        #chunk files stay in <table>.parts for inspection, no final file
-                        v_status, v_msg = 'error', f"columns with different kinds of values in different chunks (pandas gives object): {l_conflict}"
-                    else:
-                        #3 chunk files converted to the best types and written to one file, one chunk at a time
-                        Path(p_progress, f"worker{v_worker}.txt").write_text(f"{i} tables done | now {v_schema}.{v_table}: {v_rows} rows, writing final file")
-                        for p_chunk in sorted(p_parts.glob('chunk*.parquet')):
-                            df_chunk = pd.read_parquet(p_chunk).astype(d_best)
-                            t_chunk = pa.Table.from_pandas(df_chunk, preserve_index=False, schema=None if writer is None else writer.schema)
-                            if writer is None:
-                                writer = pq.ParquetWriter(p_part, t_chunk.schema, compression=v_compression)
-                            writer.write_table(t_chunk)
-                        writer.close()
-                        writer = None
-                        p_part.replace(p_out)
-                        shutil.rmtree(p_parts)
-                        v_status, v_msg = 'ok', ''
+                    p_part.replace(p_out)
+                    v_status, v_msg = 'ok', '; '.join(([f"saved as text (postgres type not in d_pg_types): {l_text}"] if l_text else []) +
+                                                      ([f"row groups of {v_group:,} rows (memory cap {v_group_mb / 1024:.1f} GB)"] if v_group < v_group_rows else []))
             except Exception as e:
                 v_status, v_msg = 'error', f"{type(e).__name__}: {str(e)[:500]}"
-                #the .part file and the chunk files stay, so an unfinished download never looks finished
-                if writer is not None:
-                    try:
-                        writer.close()
-                    except Exception:
-                        pass
-                try:
-                    conn.connection.rollback()
-                    conn.connection.execution_options(isolation_level="AUTOCOMMIT", stream_results=False)
-                except Exception:
-                    pass
+                #the .part file stays, so an unfinished download never looks finished
             l_res.append({'worker': v_worker, 'schema_table': f"{v_schema}.{v_table}", 'status': v_status, 'rows': v_rows,
                           'seconds': round(time.time() - v_t0, 1), 'message': v_msg, 'file': str(p_out)})
             Path(p_progress, f"worker{v_worker}.txt").write_text(f"{i + 1} tables done")

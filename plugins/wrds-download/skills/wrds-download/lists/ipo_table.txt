@@ -1,6 +1,8 @@
 # tables the ipo-table project reads, one schema.table per line. lines starting with # are ignored
 # a line can give its own file: schema.table = path (inside data_root, or a full path). without it, path_pattern in config.json is used
-# stksecurityinfohist: Ex1_02, Ex1_03, Ex1_04, Ex1_07 | stkdlysecuritydata: Ex1_03 (first close of each permno) | ccmxpf_lnkhist: Ex1_07
+# stksecurityinfohist: step0_1, step2, step3, step4 | stkdlysecuritydata: step2 (only the first close of each permno) | ccmxpf_lnkhist: step4
+# stkdlysecuritydata is about 110 million rows (20 GB on WRDS). step2 needs only the first close of each permno: download_query.py gets just that (about 40,500 rows).
+# ask the person which one they want; for the first-close file put # before the stkdlysecuritydata line in their copy of this list
 crsp_a_stock.stksecurityinfohist
 crsp_a_stock.stkdlysecuritydata
 crsp_a_ccm.ccmxpf_lnkhist

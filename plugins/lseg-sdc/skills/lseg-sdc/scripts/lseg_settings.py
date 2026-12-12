@@ -15,7 +15,7 @@ def data_root():
     p_config = p_home / 'config.json'
     if not p_config.exists():
         raise SystemExit(f"no settings yet: copy {p_skill / 'config_example.json'} to {p_config} and fill in data_root (the folder your SDC downloads go to)")
-    d_config = json.load(open(p_config, encoding='utf-8'))
+    d_config = json.load(open(p_config, encoding='utf-8-sig'))
     assert d_config.get('data_root'), f"fill in data_root in {p_config}"
     return Path(d_config['data_root'])
 

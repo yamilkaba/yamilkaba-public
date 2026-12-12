@@ -23,7 +23,7 @@ v_outputfile = '20261202'
 
 # %%
 #load the request and the equity new issues item tables (items and their parameters)
-d_request = json.load(open(lseg_settings.request_file(v_request), encoding='utf-8'))
+d_request = json.load(open(lseg_settings.request_file(v_request), encoding='utf-8-sig'))
 df_items1 = pd.read_parquet(f"{p_catalog}/sdc_ni_items_{v_catalog}.parquet")
 df_params1 = pd.read_parquet(f"{p_catalog}/sdc_ni_item_params_{v_catalog}.parquet")
 #a request selects deals either by a date range (date_item, date_from, date_to) or by a list of deal numbers (deals)

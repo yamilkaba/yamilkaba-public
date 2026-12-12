@@ -10,6 +10,7 @@ The work is done in steps. Each step is one script in `scripts\`, run in order.
 This skill covers what to download from SDC and how, up to one clean table per download. What is done with a download afterwards (joining it to other tables, such as the IPO table or a download of more items) belongs to the project that uses it; every download has `TR_NISdcDealNumber`, the key to join on.
 
 ## Rules
+- The scripts are templates. Never run or edit them in this skill's folder: an update of the skill replaces the folder. Copy `scripts\`, `catalog\` and `requests\` into the person's own project first, keeping the three folders side by side (the scripts find the example requests through the folder above them). Run and edit the copies.
 - No request to LSEG without the user's clear yes. Say how many requests first.
 - Steps that only look at this computer (step 1) run without sending anything outside it.
 - Scripts are in Jupytext percent format: they run from the terminal or as a notebook.
@@ -18,11 +19,12 @@ This skill covers what to download from SDC and how, up to one clean table per d
   - `config.json` has `data_root`, the folder the downloads go to (one subfolder per request). Any folder the person chooses, following their own folder structure.
   - Before the first run: copy `config_example.json` from this folder to the settings folder as `config.json` and fill in `data_root` with the person.
   - A request file that names a file (`deals.file`) gets the person's path.
+  - The scripts read `config.json`, the request files and the item lists as UTF-8 with or without a byte-order mark (three invisible bytes that Windows PowerShell 5.1 and older Notepad put at the start of a file), so a file saved with any editor works: never re-save or rewrite one to remove the mark.
 - Needs Python with `lseg-data`, `pandas` and `psutil`.
 - Needs the LSEG Workspace **desktop app**, installed, open and signed in (the web version alone does not work with `lseg-data`). Download: https://www.lseg.com/en/data-analytics/products/workspace/download-workspace
 
 ## Step 1: check that Workspace is installed, open and signed in
-Run from the `scripts` folder: `python step1_check_workspace.py`. It sends nothing to LSEG and makes no data request.
+Run from the copied `scripts` folder: `python step1_check_workspace.py`. It sends nothing to LSEG and makes no data request.
 
 It does three checks, in order:
 1. **Installed:** the app ("Refinitiv Workspace" or "LSEG Workspace") is in the list of installed apps (Windows registry). Gives the install folder.
@@ -46,7 +48,7 @@ Show the user the message and wait until they say it is done before running agai
 **Mac:** the Mac parts of the script are written but not tested.
 
 ## Step 2: the user writes the request file (which deals, which items)
-There is no script for this step. The user writes one JSON file per download in the `requests` folder of the settings folder (`~/.lseg-sdc\requests\`). The scripts look there first, then in this skill's `requests\` folder, which holds examples. The working example is `requests\ipo_mandatory.json` (all common stock IPOs with a US or blank listing nation, full history, the 17 items the IPO table needs plus the content set):
+There is no script for this step. The user writes one JSON file per download in the `requests` folder of the settings folder (`~/.lseg-sdc\requests\`). The scripts look there first, then in the copied `requests\` folder, which holds the examples shipped with the skill. The working example is `requests\ipo_mandatory.json` (all common stock IPOs with a US or blank listing nation, full history, the 17 items the IPO table needs plus the content set):
 
 ```json
 {"name": "ipo_mandatory",
@@ -98,7 +100,7 @@ Items are listed by code because names are not unique: 41 names point to two or 
 Both ways give the same tables: built from the desktop app's lists of 2026-12-02, equity is identical to the web tables of 2026-11-13 in every cell (1,587 items, 4,454 parameter rows); M&A has one item fewer (LSEG removed `TR.MnAUpdateStamp` in between).
 
 ## Step 3: turn the request file into the fields to request
-Set `v_request` (the request file name, without `.json`), `v_catalog` (date of the item tables) and `v_outputfile` (today) in the config cell of `scripts\step3_item_lookup.py`, then run it from the `scripts` folder. It runs on this computer only and sends nothing to LSEG.
+Set `v_request` (the request file name, without `.json`), `v_catalog` (date of the item tables) and `v_outputfile` (today) in the config cell of `scripts\step3_item_lookup.py`, then run it from the copied `scripts` folder. It runs on this computer only and sends nothing to LSEG.
 
 What it does:
 1. Reads the request file and the equity new issues item tables in `catalog\` of the settings folder.
@@ -116,7 +118,7 @@ Example, `example_ipo_jan2020`: `TR.NISdcDealNumber`, `TR.NIOfferPrice(Curn=USD)
 ## Step 4 (optional): test one day
 Only when the user wants it. It sends **1 request** to LSEG, so step 1 must say OK and the user must say yes.
 
-Set `v_request`, `v_items` (date of the step 3 item list) and `v_test_day` in the config cell of `scripts\step4_test_day.py` and run it from the `scripts` folder.
+Set `v_request`, `v_items` (date of the step 3 item list) and `v_test_day` in the config cell of `scripts\step4_test_day.py` and run it from the copied `scripts` folder.
 
 What it does:
 1. Builds the screen from the request file for the test day: `SCREEN(U(IN(DEALS)),BETWEEN(<date item>,<day>,<day>),<filters>)`. `U(IN(DEALS))` is all new issues, bonds included; the browser's content set ("Global New Issues > Common Stock") is the filter `IN(TR.NISubContentSet,"EQ_CS")` in the request file.
@@ -132,7 +134,7 @@ Joined values (items with `Concat`) can come back in a different order from one 
 ## Step 5: the download
 It sends requests to LSEG: step 1 must say OK, and before running say how many requests it will send and get the user's yes.
 
-Set `v_request`, `v_items` (date of the step 3 item list) and `v_window` in the config cell of `scripts\step5_download.py` and run it from the `scripts` folder. `v_window = None` asks the whole date range in one request; `'YS'`, `'QS'`, `'MS'` ask one year, quarter or month per request. Keep each request under about 120,000 rows (the user's limit). The full IPO history (`ipo_mandatory`) is 88,833 rows, so it is one request (182 seconds).
+Set `v_request`, `v_items` (date of the step 3 item list) and `v_window` in the config cell of `scripts\step5_download.py` and run it from the copied `scripts` folder. `v_window = None` asks the whole date range in one request; `'YS'`, `'QS'`, `'MS'` ask one year, quarter or month per request. Keep each request under about 120,000 rows (the user's limit). The full IPO history (`ipo_mandatory`) is 88,833 rows, so it is one request (182 seconds).
 
 What it does:
 1. Splits the date range into windows and skips the windows already covered by saved files, so a stopped run continues where it stopped.

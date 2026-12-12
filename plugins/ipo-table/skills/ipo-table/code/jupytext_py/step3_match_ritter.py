@@ -24,7 +24,7 @@ v_days=30 #a ritter offer date is within this many days of the sdc issue date (o
 v_days_year=365 #a ritter row found by permno must also be within a year of the sdc issue date
 v_min_score=70 #minimum name score
 v_cusip_days=7 #the cusip confirms a ritter row only within this many days
-v_nw=16 #workers that score the name pairs. 1 = no extra processes
+v_nw=os.cpu_count() #workers that score the name pairs: all the cores of this computer. to use fewer, write a number, for example v_nw=8 (1 = no extra processes)
 v_sample=None #a number = only the first deals of the table (to time the program), None = all
 p_fix_row=p_data / 'hand_fixes' / 'ipo_ritter_fixes.parquet' #hand fixes of the Ritter row: which Ritter row a deal has when the rules gave it a wrong one (made by hand)
 p_none=p_data / 'hand_fixes' / 'ipo_recommendation_none.parquet' #deals for which no permno is recommended (made by hand): step 2 and the candidates below are unchanged, the recommended permno is empty and the reason is 'correct firm not found'

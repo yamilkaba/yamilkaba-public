@@ -17,7 +17,7 @@ p_sec=p_data / 'sec'
 p_doc=p_sec / 'documents' #documents of the first search: deal_no_accession.htm
 p_doc_extra=p_sec / 'documents_extra' #documents of the filings found for the deals that had none
 p_work=p_sec / 'read_work' #temporary files of the workers
-v_nproc = 16 #number of worker processes
+v_nproc = os.cpu_count() #number of worker processes: all the cores of this computer. to use fewer, write a number, for example v_nproc = 8
 
 # %%
 #prep_prospectus_read_worker.py (same folder as this notebook) holds the function the worker processes import

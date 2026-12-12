@@ -16,7 +16,7 @@ def wrds_username():
         return v_user
     p_wrds = Path.home() / '.wrds'
     if p_wrds.exists():
-        for v_line in p_wrds.read_text(encoding='utf-8').splitlines():
+        for v_line in p_wrds.read_text(encoding='utf-8-sig').splitlines():
             v_line = v_line.strip()
             if v_line and not v_line.startswith('#'):
                 return v_line.split('=', 1)[1].strip() if v_line.upper().startswith('WRDS_USER') else v_line
@@ -24,7 +24,7 @@ def wrds_username():
     l_pgpass = [Path.home() / '.pgpass'] + ([Path(os.environ['APPDATA']) / 'postgresql' / 'pgpass.conf'] if os.environ.get('APPDATA') else [])
     for p_pg in l_pgpass:
         if p_pg.exists():
-            for v_line in p_pg.read_text(encoding='utf-8').splitlines():
+            for v_line in p_pg.read_text(encoding='utf-8-sig').splitlines():
                 l_parts = v_line.split(':')
                 if len(l_parts) >= 5 and 'wrds' in l_parts[0].lower():
                     return l_parts[3]
@@ -37,7 +37,7 @@ def load_config():
     p_config = p_home / 'config.json'
     if not p_config.exists():
         raise SystemExit(f"no settings yet: copy {p_skill / 'config_example.json'} to {p_config} and fill in data_root (the folder your WRDS tables go to)")
-    d_config = json.load(open(p_config, encoding='utf-8'))
+    d_config = json.load(open(p_config, encoding='utf-8-sig'))
     assert d_config.get('data_root'), f"fill in data_root in {p_config}"
     return d_config
 

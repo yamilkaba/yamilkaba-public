@@ -8,7 +8,7 @@ from pathlib import Path
 p_data=Path(r'SET_ME: your folder for the IPO table data (inputs and outputs)') #inputs (step 0 and step 1 tables) and outputs of the ipo table
 v_outputfile='20261202' #day of the sdc download. the outputs are sdc_ipo_step2_before_fixes_<v_outputfile>.parquet, sdc_ipo_step2_<v_outputfile>.parquet and sdc_ipo_step2_removed_<v_outputfile>.parquet in p_data
 p_exceptions=p_data / 'hand_fixes' / 'ipo_permno_exceptions.parquet'
-p_stock=Path(r'SET_ME: your CRSP daily stock file (crsp_a_stock.stkdlysecuritydata)') #crsp daily stock file (the first close of each permno)
+p_stock=Path(r'SET_ME: your CRSP daily stock file (crsp_a_stock.stkdlysecuritydata) or first-close file (wrds-download download_query.py)') #crsp daily stock file, or the first-close file (one row per permno: permno, dlycaldt, dlyprc; wrds-download download_query.py). only the first close of each permno is used
 p_secinfo=Path(r'SET_ME: your CRSP security info history (crsp_a_stock.stksecurityinfohist)') #crsp security info history
 v_close_pct=0.01 #the sdc close at first trade equals the crsp close when they are within 1 cent or within this share of the crsp close
 v_sibling_days=7 #a deal with no permno is dropped when a deal of the same issuer with a permno is within this many days
